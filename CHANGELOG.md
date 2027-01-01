@@ -1,5 +1,11 @@
 # SplatLMS changes
 
+## 1.0.1
+
+- Point learners to the course link supplied by their school. Separate course exploration for teachers from server installation for administrators.
+- Check restore paths consistently on Windows. Reject malformed backup manifests and backups missing their required database.
+- Preserve the existing course and schema. Back up data, course content and configuration before updating. This full installer ZIP is for deployment, not the signed web updater.
+
 <a id="1-0-0-october-31-2026"></a><a id="100--october-31-2026"></a>
 
 ## 1.0.0

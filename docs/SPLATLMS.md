@@ -1,4 +1,4 @@
-# SplatLMS 1.0.0 implementation and verification
+# SplatLMS 1.0.1 implementation and verification
 
 Adapted from Sapiqo LMS 1.13.1. The original project attribution/license remains in LICENSE, UPSTREAM.md and the application footer.
 
