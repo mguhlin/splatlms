@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Author previews bypass lesson ordering without granting learner access."""
 from pathlib import Path
-import http.cookiejar,json,os,re,shutil,socket,subprocess,tempfile,time,urllib.request,urllib.parse,urllib.error,sqlite3
+import contextlib,http.cookiejar,json,os,re,shutil,socket,subprocess,tempfile,time,urllib.request,urllib.parse,urllib.error,sqlite3
 ROOT=Path(os.environ.get('LMS_TEST_ROOT',Path(__file__).resolve().parents[1]));CODE=os.environ.get('LMS_TEST_CODE','splatlms');LEGACY=os.environ.get('LEGACY_PREVIEW_FIXTURE')=='1'
 assert (ROOT/CODE/'public/assets/js/course-reader.js').read_bytes()==(ROOT/'content/assets/js/reader.js').read_bytes(), 'Code-only update must include the matching runtime reader'
 with tempfile.TemporaryDirectory(prefix='lms-preview-') as scratch:
@@ -14,7 +14,7 @@ with tempfile.TemporaryDirectory(prefix='lms-preview-') as scratch:
  command="require $argv[1].'/app/auth.php';require $argv[1].'/app/discovery.php';require $argv[1].'/app/courses.php';require $argv[1].'/app/creator.php';ensure_schema();foreach(['admin','author','learner','outsider'] as $role){[$ok,$uid]=register_local(['email'=>$role.'@example.org','password'=>'Preview-password-123','role'=>$role==='admin'?'admin':'learner']);if(!$ok)throw new Exception('User fixture');if($role==='author')db_run('UPDATE users SET can_edit_content=1 WHERE id=?',[$uid]);if($role==='learner')$learner=$uid;}scan_courses();db_run('UPDATE courses SET sequential=1');$c=course_by_slug('sample');enroll($learner,(int)$c['id']);foreach(['sample','draft'] as $slug)file_put_contents(lms_config()['courses_dir'].'/'.$slug.'/index.html',cr_shell_html('Preview fixture','',false));"
  subprocess.run(['php','-r',command,str(ROOT/CODE)],env=env,check=True,stdout=subprocess.DEVNULL)
  def counts():
-  with sqlite3.connect(data/'data/lms.sqlite') as db:return [db.execute('SELECT COUNT(*) FROM '+table).fetchone()[0] for table in ['enrollments','progress','quiz_results','badges']]
+  with contextlib.closing(sqlite3.connect(data/'data/lms.sqlite')) as db:return [db.execute('SELECT COUNT(*) FROM '+table).fetchone()[0] for table in ['enrollments','progress','quiz_results','badges']]
  before=counts()
  with socket.socket() as s:s.bind(('127.0.0.1',0));port=s.getsockname()[1]
  origin=f'http://127.0.0.1:{port}'

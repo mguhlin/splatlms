@@ -160,5 +160,6 @@ file_put_contents($restoredFile, $backupContents['db/snapshot.sqlite']->getConte
 $snapshotDb = new PDO('sqlite:'.$restoredFile);
 check($snapshotDb->query('PRAGMA integrity_check')->fetchColumn() === 'ok', 'Backup snapshot integrity');
 check((int) $snapshotDb->query('SELECT COUNT(*) FROM users')->fetchColumn() >= 3, 'Snapshot retains users');
+unset($snapshotDb);
 unlink($restoredFile);
 echo "$checks security regression checks passed\n";

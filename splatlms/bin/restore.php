@@ -21,16 +21,20 @@ try {
         $zip->close();
     } else { (new PharData($archive))->extractTo($tmp); }
     $cfg = lms_config();
-    $manifest = is_file($tmp . '/manifest.json') ? json_decode(file_get_contents($tmp . '/manifest.json'), true, 512, JSON_THROW_ON_ERROR) : null;
-    if ($manifest !== null) {
+    $manifest = null;
+    if (is_file($tmp . '/manifest.json')) {
+        $manifest = json_decode(file_get_contents($tmp . '/manifest.json'), true, 512, JSON_THROW_ON_ERROR);
         if (($manifest['format'] ?? 0) !== 2 || !is_array($manifest['files'] ?? null) || ($manifest['driver'] ?? '') !== $cfg['db_driver']) throw new RuntimeException('Backup format or database driver mismatch.');
+        $databaseEntry = $cfg['db_driver'] === 'sqlite' ? 'db/snapshot.sqlite' : 'db/dump.sql';
+        if (!isset($manifest['files'][$databaseEntry])) throw new RuntimeException('Missing database entry in backup manifest.');
         foreach ($manifest['files'] as $rel => $hash) {
             if (!is_string($rel) || !preg_match('#^(data-root/|courses/|db/)#', $rel) || str_contains($rel, '..') || str_contains($rel, '\\') || !is_string($hash)
                 || !is_file($tmp . '/' . $rel) || !hash_equals($hash, hash_file('sha256', $tmp . '/' . $rel))) throw new RuntimeException('Backup integrity verification failed.');
         }
         $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($tmp, FilesystemIterator::SKIP_DOTS));
         foreach ($it as $file) {
-            $rel = substr($file->getPathname(), strlen($tmp) + 1);
+            // Manifest paths always use ZIP separators, including on Windows.
+            $rel = str_replace(DIRECTORY_SEPARATOR, '/', substr($file->getPathname(), strlen($tmp) + 1));
             if (!in_array($rel, ['manifest.json', 'BACKUP-INFO.txt'], true) && !isset($manifest['files'][$rel])) throw new RuntimeException('Unlisted backup file.');
         }
         if ($cfg['db_driver'] === 'sqlite') {

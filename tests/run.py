@@ -37,9 +37,19 @@ with tempfile.TemporaryDirectory(prefix='splatlms-tests-') as scratch:
     restore_data=base/'restored';restore_data.mkdir()
     restore_courses=base/'restored-content';restore_courses.mkdir()
     backup=next((data/'backups').glob('splatlms-backup-*'))
+    # A present manifest must never silently downgrade to a legacy restore.
+    for label, manifest in [('null', None), ('missing-db', {'format': 2, 'driver': 'sqlite', 'files': {}})]:
+        invalid=archives/(label+'.zip')
+        with zipfile.ZipFile(invalid,'w') as z:
+            z.writestr('manifest.json',json.dumps(manifest))
+            z.writestr('data-root/marker.txt','must not be restored')
+        result=subprocess.run(['php',str(ROOT/'splatlms/bin/restore.php'),str(invalid),'--force'],
+                              env=dict(env,SPLATLMS_DATA=str(restore_data),SPLATLMS_COURSES=str(restore_courses)),
+                              capture_output=True,text=True)
+        assert result.returncode != 0 and 'Restore failed:' in result.stderr and not (restore_data/'marker.txt').exists(), label
     run('php',str(ROOT/'splatlms/bin/restore.php'),str(backup),'--force',env=dict(env,SPLATLMS_DATA=str(restore_data),SPLATLMS_COURSES=str(restore_courses)))
     import sqlite3
-    with sqlite3.connect(restore_data/'data/lms.sqlite') as db:
+    with contextlib.closing(sqlite3.connect(restore_data/'data/lms.sqlite')) as db:
         assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
         assert db.execute('SELECT COUNT(*) FROM users').fetchone()[0]>=3
     assert (restore_courses/'sample/course.json').read_bytes()==(courses/'sample/course.json').read_bytes()
